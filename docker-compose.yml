@@ -1,0 +1,51 @@
+# Compose parametrizado: dev y prod conviven usando distinto nombre de proyecto (-p)
+# y distintos puertos publicados (AUTH_PORT / WEB_PORT). Redis NO se publica al host.
+services:
+  web:
+    build:
+      context: ./src/web
+      dockerfile: Dockerfile
+    depends_on:
+      - auth
+    environment:
+      AUTH_SERVICE_URL: http://auth:8000
+      SECRET_KEY: ${FLASK_SECRET_KEY:-cambiar-en-produccion}
+      COOKIE_SECURE: "false"
+      PORT_FLASK: "5000"
+      FLASK_ENV: ${APP_ENV:-development}
+    networks:
+      - app-network
+    ports:
+      - "${WEB_PORT:-5000}:5000"
+
+  auth:
+    build:
+      context: ./src/auth
+      dockerfile: Dockerfile
+    depends_on:
+      - redis
+    environment:
+      GOOGLE_OAUTH_TOKEN_URL: https://oauth2.googleapis.com/token
+      GOOGLE_OAUTH_USERINFO_URL: https://www.googleapis.com/oauth2/v3/userinfo
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-no-configurado}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-no-configurado}
+      GOOGLE_REDIRECT_URI: http://localhost:${AUTH_PORT:-8000}/auth/google
+      SESSION_EXPIRE_TIME_SECONDS: "3600"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_SSL: "false"
+      WEB_FRONTEND_URL: http://localhost:${WEB_PORT:-5000}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-cambiar-en-produccion}
+    networks:
+      - app-network
+    ports:
+      - "${AUTH_PORT:-8000}:8000"
+
+  redis:
+    image: redis:7-alpine
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
